@@ -7,6 +7,23 @@
 local Config = {
 	-- 기획: 산행 인원은 최대 4명
 	maxMembers = 4,
+
+	-- 원작: 모닥불에 통나무를 넣으면 온기 +5
+	warmthPerLog = 5,
+	-- 새로 정함: 한 사람이 들 수 있는 통나무 수
+	logCarryLimit = 10,
+	-- 새로 정함: 나무를 팰 때 통나무를 대량으로 얻을 확률(0 이상 1 이하)
+	bulkChance = 0.1,
+	-- 새로 정함: 대량으로 얻을 때의 통나무 수
+	bulkLogs = 3,
+	-- 새로 정함: 나무 근접 버튼을 누르고 있어야 하는 시간(초)
+	chopSeconds = 2,
+	-- 새로 정함: 팬 나무가 다시 자라는 시간(초)
+	treeRegrowSeconds = 30,
+	-- 새로 정함: 산에 있는 나무 수
+	treeCount = 12,
+	-- 새로 정함: 나무와 모닥불 근접 버튼이 보이는 거리(스터드)
+	promptReach = 10,
 }
 
 return Config

@@ -69,7 +69,7 @@ stylua --check src tests
 
 ## 모델 갈아 끼우기
 
-모닥불과 텐트는 임시 모델을 코드로 세운다. Studio에서 `ServerStorage`에 `Models` 폴더를 만들고 `Campfire`, `Tent` 모델을 넣으면 임시 모델 대신 그 모델을 쓴다. 텐트 모델에는 PrimaryPart가 있어야 이름표가 붙는다.
+모닥불, 텐트, 나무는 임시 모델을 코드로 세운다. Studio에서 `ServerStorage`에 `Models` 폴더를 만들고 `Campfire`, `Tent`, `Tree` 모델을 넣으면 임시 모델 대신 그 모델을 쓴다. 모델마다 바닥 중앙에 PrimaryPart를 두어야 이름표와 근접 버튼이 제자리에 붙는다. 모닥불 모델 안의 `Fire`와 `PointLight`는 통나무를 넣을 때 잠깐 커진다.
 
 ## 게시할 때
 

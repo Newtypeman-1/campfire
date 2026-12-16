@@ -1,12 +1,19 @@
--- 1단계 임시 맵. 모닥불과 개인 텐트를 코드로 세운다.
--- ServerStorage.Models 안에 같은 이름(Campfire, Tent)의 모델을 넣으면 임시 모델 대신 그 모델을 쓴다.
+-- 1단계 임시 맵. 모닥불, 개인 텐트, 나무를 코드로 세운다.
+-- ServerStorage.Models 안에 같은 이름(Campfire, Tent, Tree)의 모델을 넣으면 임시 모델 대신 그 모델을 쓴다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
 
-local Names = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Names"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Messages = require(Shared:WaitForChild("Messages"))
+local Names = require(Shared:WaitForChild("Names"))
 
 local TENT_RING_RADIUS = 18
+local TREE_RING_RADIUS = 45
+local FLARE_SCALE = 1.8
+local FLARE_SECONDS = 0.8
 
 local World = {}
 
@@ -103,6 +110,42 @@ local function placeholderTent(): Model
 	return model
 end
 
+local function placeholderTree(): Model
+	local model = Instance.new("Model")
+	model.Name = "Tree"
+	addRoot(model)
+	part({
+		Name = "Trunk",
+		Size = Vector3.new(1.6, 10, 1.6),
+		CFrame = CFrame.new(0, 5, 0),
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(85, 60, 40),
+		Parent = model,
+	})
+	part({
+		Name = "Leaves",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(7, 7, 7),
+		CFrame = CFrame.new(0, 11, 0),
+		Material = Enum.Material.Grass,
+		Color = Color3.fromRGB(45, 80, 45),
+		Parent = model,
+	})
+	return model
+end
+
+local function prompt(name: string, action: string, object: string, holdSeconds: number): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.Name = name
+	p.ActionText = action
+	p.ObjectText = object
+	p.HoldDuration = holdSeconds
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.MaxActivationDistance = Config.promptReach
+	p.RequiresLineOfSight = false
+	return p
+end
+
 local function addLabel(model: Model): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = Names.tentLabel
@@ -119,20 +162,98 @@ local function addLabel(model: Model): TextLabel
 	label.TextStrokeTransparency = 0.5
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamMedium
-	label.Text = "빈 텐트"
+	label.Text = Messages.emptyTent
 	label.Parent = gui
 	gui.Parent = model
 	return label
 end
 
-export type World = {
-	setTentOwner: (tent: number, owner: Player?) -> (),
+export type Options = {
+	-- 누군가 나무 근접 버튼을 끝까지 눌렀을 때. 나무를 쓰러뜨릴지는 fellTree로 정한다.
+	onChop: (player: Player, tree: Model) -> (),
+	-- 누군가 모닥불 근접 버튼을 눌렀을 때
+	onFeed: (player: Player) -> (),
 }
 
-function World.build(tentCount: number): World
+export type World = {
+	setTentOwner: (tent: number, owner: Player?) -> (),
+	-- 나무를 쓰러뜨리고 정해진 시간 뒤 다시 자라게 한다. 이미 쓰러진 나무면 false를 돌려준다.
+	fellTree: (tree: Model) -> boolean,
+	-- 모닥불 불꽃을 잠깐 키운다
+	flareFire: () -> (),
+}
+
+type SavedPart = { transparency: number, canCollide: boolean }
+
+-- 모델의 파트를 모두 숨기고, 다시 보일 때 쓸 원래 투명도와 충돌 여부를 돌려준다.
+local function hide(model: Model): { [BasePart]: SavedPart }
+	local saved = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			saved[d] = { transparency = d.Transparency, canCollide = d.CanCollide }
+			d.Transparency = 1
+			d.CanCollide = false
+		end
+	end
+	return saved
+end
+
+local function show(saved: { [BasePart]: SavedPart })
+	for hidden, original in saved do
+		hidden.Transparency = original.transparency
+		hidden.CanCollide = original.canCollide
+	end
+end
+
+-- 중심을 둘러싼 원 위의 i번째 자리
+local function ringPosition(i: number, count: number, radius: number, offset: number): Vector3
+	local angle = (i - 1) / count * math.pi * 2 + offset
+	return Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+end
+
+-- 근접 버튼을 모델의 기준 파트에 붙인다. 붙일 파트가 없으면 경고한다.
+local function attachPrompt(model: Model, p: ProximityPrompt)
+	local anchor = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if anchor == nil then
+		warn(`{model.Name} 모델에 근접 버튼을 붙일 파트가 없어요`)
+	end
+	p.Parent = anchor
+end
+
+function World.build(options: Options): World
 	local campfire = template("Campfire") or placeholderCampfire()
 	campfire:PivotTo(CFrame.new(0, 0, 0))
 	campfire.Parent = workspace
+
+	local feedPrompt = prompt(Names.feedPrompt, Messages.feedAction, Messages.campfire, 0)
+	attachPrompt(campfire, feedPrompt)
+	feedPrompt.Triggered:Connect(options.onFeed)
+
+	local fire = campfire:FindFirstChildWhichIsA("Fire", true)
+	local light = campfire:FindFirstChildWhichIsA("PointLight", true)
+	local fireSize = fire and fire.Size
+	local lightBrightness = light and light.Brightness
+	local flareInfo = TweenInfo.new(FLARE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+	local treesFolder = Instance.new("Folder")
+	treesFolder.Name = Names.treesFolder
+	treesFolder.Parent = workspace
+	local chopPrompts: { [Model]: ProximityPrompt } = {}
+	local felled: { [Model]: boolean } = {}
+	for i = 1, Config.treeCount do
+		local tree = template("Tree") or placeholderTree()
+		tree.Name = `Tree{i}`
+		tree:PivotTo(CFrame.new(ringPosition(i, Config.treeCount, TREE_RING_RADIUS, 0)))
+		local chopPrompt = prompt(Names.chopPrompt, Messages.chopAction, Messages.tree, Config.chopSeconds)
+		attachPrompt(tree, chopPrompt)
+		chopPrompt.Triggered:Connect(function(player)
+			if not felled[tree] then
+				options.onChop(player, tree)
+			end
+		end)
+		chopPrompts[tree] = chopPrompt
+		tree.Parent = treesFolder
+	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = Names.tentsFolder
@@ -140,9 +261,8 @@ function World.build(tentCount: number): World
 
 	local labels: { TextLabel } = {}
 	local tents: { Model } = {}
-	for i = 1, tentCount do
-		local angle = (i - 1) / tentCount * math.pi * 2 + math.pi / 4
-		local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * TENT_RING_RADIUS
+	for i = 1, Config.maxMembers do
+		local position = ringPosition(i, Config.maxMembers, TENT_RING_RADIUS, math.pi / 4)
 		local tent = template("Tent") or placeholderTent()
 		tent.Name = `Tent{i}`
 		tent:PivotTo(CFrame.lookAt(position, Vector3.zero))
@@ -158,7 +278,35 @@ function World.build(tentCount: number): World
 				return
 			end
 			model:SetAttribute(Names.tentOwnerAttribute, if owner then owner.UserId else nil)
-			labels[tent].Text = if owner then `{owner.DisplayName}의 텐트` else "빈 텐트"
+			labels[tent].Text = if owner
+				then string.format(Messages.tentOf, owner.DisplayName)
+				else Messages.emptyTent
+		end,
+		fellTree = function(tree: Model): boolean
+			if felled[tree] then
+				return false
+			end
+			felled[tree] = true
+			local chopPrompt = chopPrompts[tree]
+			chopPrompt.Enabled = false
+			local saved = hide(tree)
+			task.delay(Config.treeRegrowSeconds, function()
+				show(saved)
+				chopPrompt.Enabled = true
+				felled[tree] = nil
+			end)
+			return true
+		end,
+		-- 곧바로 키운 뒤 원래 크기로 줄인다. 연달아 넣어도 끝은 늘 원래 크기다.
+		flareFire = function()
+			if fire and fireSize then
+				fire.Size = fireSize * FLARE_SCALE
+				TweenService:Create(fire, flareInfo, { Size = fireSize }):Play()
+			end
+			if light and lightBrightness then
+				light.Brightness = lightBrightness * FLARE_SCALE
+				TweenService:Create(light, flareInfo, { Brightness = lightBrightness }):Play()
+			end
 		end,
 	}
 end

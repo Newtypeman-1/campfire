@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Names = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Names"))
 
@@ -54,6 +55,36 @@ local OTHER_ROW = {
 
 local rows: { [Player]: TextLabel } = {}
 
+-- 내 온기가 바뀌면 변화량을 패널 옆에 잠깐 띄운다.
+local DELTA_SECONDS = 1.2
+local DELTA_RISE = 24
+
+local function showWarmthDelta(amount: number)
+	local label = Instance.new("TextLabel")
+	label.Name = "WarmthDelta"
+	label.AnchorPoint = Vector2.new(0, 0)
+	label.Position = UDim2.fromOffset(240, 14)
+	label.Size = UDim2.fromOffset(80, 28)
+	label.BackgroundTransparency = 1
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 22
+	label.TextColor3 = if amount > 0 then OWN_ROW.color else Color3.fromRGB(150, 180, 230)
+	label.TextStrokeTransparency = 0.5
+	label.Text = if amount > 0 then `+{amount}` else tostring(amount)
+	label.Parent = gui
+	local info = TweenInfo.new(DELTA_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(label, info, {
+		Position = label.Position - UDim2.fromOffset(0, DELTA_RISE),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	tween.Completed:Connect(function()
+		label:Destroy()
+	end)
+	tween:Play()
+end
+
 local function refreshRow(player: Player)
 	local row = rows[player]
 	if row == nil then
@@ -62,8 +93,12 @@ local function refreshRow(player: Player)
 	local warmth = player:GetAttribute(Names.warmthAttribute)
 	-- 산행에 아직 참가하지 않은(또는 거절된) 사람은 온기가 없어서 보이지 않는다.
 	row.Visible = warmth ~= nil
-	local name = if player == localPlayer then "나" else player.DisplayName
-	row.Text = `{name}   온기 {warmth or 0}`
+	if player == localPlayer then
+		local logs = player:GetAttribute(Names.logsAttribute) or 0
+		row.Text = `나   온기 {warmth or 0}   통나무 {logs}`
+	else
+		row.Text = `{player.DisplayName}   온기 {warmth or 0}`
+	end
 end
 
 local function addRow(player: Player)
@@ -80,7 +115,19 @@ local function addRow(player: Player)
 	row.Parent = panel
 	rows[player] = row
 	refreshRow(player)
+	local lastWarmth = player:GetAttribute(Names.warmthAttribute)
 	player:GetAttributeChangedSignal(Names.warmthAttribute):Connect(function()
+		local warmth = player:GetAttribute(Names.warmthAttribute)
+		if player == localPlayer and type(lastWarmth) == "number" and type(warmth) == "number" then
+			local amount = warmth - lastWarmth
+			if amount ~= 0 then
+				showWarmthDelta(amount)
+			end
+		end
+		lastWarmth = warmth
+		refreshRow(player)
+	end)
+	player:GetAttributeChangedSignal(Names.logsAttribute):Connect(function()
 		refreshRow(player)
 	end)
 end
