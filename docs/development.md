@@ -1,0 +1,76 @@
+# 개발 환경
+
+## 도구 설치
+
+macOS에서는 Homebrew로 설치한다.
+
+```bash
+brew install rojo lune luau stylua selene
+```
+
+확인한 버전: Rojo 7.8.0, Lune 0.11.2, Luau 0.750, StyLua 2.7.0, Selene 0.33.0.
+
+Roblox Studio와 Studio용 Rojo 플러그인도 필요하다. 플러그인은 Studio의 플러그인 마켓에서 "Rojo"를 찾아 설치한다.
+
+## Studio에서 플레이하기
+
+1. 저장소 루트에서 동기화 서버를 켠다.
+
+   ```bash
+   rojo serve
+   ```
+
+2. Studio에서 빈 Baseplate 플레이스를 열고, 기본 Baseplate와 SpawnLocation은 지운다.
+3. Rojo 플러그인에서 Connect를 누른다. `src/`의 코드와 임시 땅, 스폰 위치가 Studio로 들어온다.
+4. Play를 누르면 산행이 혼자서도 바로 시작된다. 여러 명은 Test 탭의 Clients and Servers에서 인원을 정해 확인한다.
+
+동기화 없이 플레이스 파일만 만들 수도 있다.
+
+```bash
+rojo build -o build/campfire.rbxlx
+```
+
+## 검사
+
+```bash
+lune run tests/run
+```
+
+산행 규칙 테스트를 Studio 없이 돌린다. 파일 이름 일부를 붙이면 그 파일만 돌린다(`lune run tests/run hike`).
+
+```bash
+luau-analyze src/shared
+```
+
+`src/shared`의 타입을 검사한다. 이 폴더는 로블록스 API를 쓰지 않아서 로블록스 타입 정의 없이 검사할 수 있다.
+
+```bash
+selene generate-roblox-std
+```
+
+```bash
+selene src
+```
+
+린트. 처음 한 번은 로블록스 표준 라이브러리 정의(`roblox.yml`)를 만들어야 한다.
+
+```bash
+stylua --check src tests
+```
+
+포맷 검사. `--check`를 빼면 고친다.
+
+## 구조
+
+- `src/shared`: 산행 규칙과 수치 설정. 로블록스 API를 쓰지 않는다. 테스트 경계는 산행 규칙 모듈 하나다.
+- `src/server`: 서버 연결층. 로블록스 이벤트를 산행 규칙에 넘기고, 사건을 월드와 Player 속성에 반영한다.
+- `src/client`: 화면과 연출.
+- `tests`: Lune 테스트.
+
+## 모델 갈아 끼우기
+
+모닥불과 텐트는 임시 모델을 코드로 세운다. Studio에서 `ServerStorage`에 `Models` 폴더를 만들고 `Campfire`, `Tent` 모델을 넣으면 임시 모델 대신 그 모델을 쓴다. 텐트 모델에는 PrimaryPart가 있어야 이름표가 붙는다.
+
+## 게시할 때
+
+Game Settings에서 서버 최대 인원을 4명으로 정한다. 산행 규칙도 5번째 사람을 거절해서 내보내지만, 매칭 단계에서 막는 게 낫다.

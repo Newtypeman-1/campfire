@@ -6,6 +6,13 @@
 - 기획서: `docs/game-design.md`
 - 원작 분석: `docs/original-map-analysis.md`
 - 설계 결정: `docs/adr/`
+- 개발 환경과 검사 명령: `docs/development.md`
+
+## 작업 규칙
+
+- 산행 규칙(`src/shared`)은 로블록스 API를 쓰지 않는다. 테스트는 이 모듈에서만 Lune으로 한다.
+- 수치는 `src/shared/Config.luau`에 모으고, 값마다 출처(원작, 기획, 새로 정함)를 적는다.
+- 변경을 마치면 `lune run tests/run`, `luau-analyze src/shared`, `selene src`, `stylua --check src tests`, `rojo build -o build/campfire.rbxlx`를 모두 통과시킨다.
 
 ## Agent skills
 
