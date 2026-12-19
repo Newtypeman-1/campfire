@@ -1,12 +1,10 @@
 local Test = require("./lib/test")
 local HikeRules = require("../src/shared/HikeRules")
 
-local config = { maxMembers = 4, logCarryLimit = 3, bulkChance = 0, bulkLogs = 2, warmthPerLog = 5 }
+local Fixtures = require("./lib/fixtures")
 
--- 대량 획득이 나오지 않는 난수
-local function noBulk(): number
-	return 0.5
-end
+local config = Fixtures.config()
+local noBulk = Fixtures.rolls()
 
 return function(test)
 	test("참가하면 온기 0과 개인 텐트를 받는다", function()

@@ -1,23 +1,10 @@
 local Test = require("./lib/test")
 local HikeRules = require("../src/shared/HikeRules")
 
-local config = {
-	maxMembers = 4,
-	logCarryLimit = 3,
-	bulkChance = 0.1,
-	bulkLogs = 2,
-	warmthPerLog = 5,
-}
+local Fixtures = require("./lib/fixtures")
 
--- 정해 둔 값을 차례로 돌려주는 난수. 0.5는 대량 획득이 아니고, 0.05는 대량 획득이다.
-local function rolls(...: number): () -> number
-	local values = { ... }
-	local i = 0
-	return function()
-		i += 1
-		return values[i] or 0.5
-	end
-end
+local config = Fixtures.config()
+local rolls = Fixtures.rolls
 
 return function(test)
 	test(
