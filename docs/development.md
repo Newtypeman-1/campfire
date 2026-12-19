@@ -69,7 +69,19 @@ stylua --check src tests
 
 ## 모델 갈아 끼우기
 
-모닥불, 텐트, 나무는 임시 모델을 코드로 세운다. Studio에서 `ServerStorage`에 `Models` 폴더를 만들고 `Campfire`, `Tent`, `Tree` 모델을 넣으면 임시 모델 대신 그 모델을 쓴다. 모델마다 바닥 중앙에 PrimaryPart를 두어야 이름표와 근접 버튼이 제자리에 붙는다. 모닥불 모델 안의 `Fire`와 `PointLight`는 통나무를 넣을 때 잠깐 커진다.
+모닥불, 텐트, 나무는 임시 모델을 코드로 세운다. Studio에서 `ServerStorage`에 `Models` 폴더를 만들고 `Campfire`, `Tent`, `Tree` 모델을 넣으면 임시 모델 대신 그 모델을 쓴다. 모델마다 바닥 중앙에 PrimaryPart를 두어야 이름표와 근접 버튼이 제자리에 붙는다. 모닥불 모델 안의 `Fire`와 `PointLight`는 통나무를 넣을 때 잠깐 커진다. 모닥불 모델 안에 `Sound`가 있으면 그 소리를 모닥불 소리로 쓴다.
+
+## 소리 넣기
+
+소리 에셋 ID는 `src/shared/Assets.luau`에 모여 있다. 처음에는 비어 있어서 소리가 나지 않는다.
+
+1. Studio의 Toolbox(Creator Store)에서 Audio를 고르고, 만든 사람을 Roblox로 거른다. 원작 wav나 스타크래프트 효과음은 쓰지 않는다.
+2. 모닥불 타는 소리와 빗소리를 하나씩 골라 에셋 ID를 복사한다.
+3. `fireSound`, `rainSound`에 `"rbxassetid://숫자"` 꼴로 넣는다.
+
+## 분위기
+
+안개와 빛은 `default.project.json`의 `Lighting`과 `Atmosphere` 설정이 정한다. 가는 비와 빗소리, 도입 문구는 클라이언트가 만든다. 빗줄기 수는 그래픽 품질에 따라 줄어든다. 저사양 확인은 Studio의 기기 에뮬레이션에서 모바일 기기를 고르고 그래픽 품질을 낮춰서 한다.
 
 ## 게시할 때
 

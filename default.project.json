@@ -67,6 +67,43 @@
           "Duration": 0
         }
       }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 17.6,
+        "Brightness": 1,
+        "Ambient": [
+          0.27,
+          0.29,
+          0.32
+        ],
+        "OutdoorAmbient": [
+          0.35,
+          0.38,
+          0.42
+        ],
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.2
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.42,
+          "Offset": 0.1,
+          "Haze": 2.2,
+          "Glare": 0,
+          "Color": [
+            0.62,
+            0.66,
+            0.7
+          ],
+          "Decay": [
+            0.36,
+            0.4,
+            0.44
+          ]
+        }
+      }
     }
   }
 }

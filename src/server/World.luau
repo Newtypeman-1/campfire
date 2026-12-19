@@ -6,6 +6,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Assets"))
 local Config = require(Shared:WaitForChild("Config"))
 local Messages = require(Shared:WaitForChild("Messages"))
 local Names = require(Shared:WaitForChild("Names"))
@@ -14,6 +15,10 @@ local TENT_RING_RADIUS = 18
 local TREE_RING_RADIUS = 45
 local FLARE_SCALE = 1.8
 local FLARE_SECONDS = 0.8
+-- 모닥불 소리가 줄기 시작하는 거리와 들리지 않게 되는 거리(스터드)
+local FIRE_SOUND_NEAR = 8
+local FIRE_SOUND_FAR = 70
+local FIRE_SOUND_VOLUME = 0.8
 
 local World = {}
 
@@ -211,13 +216,37 @@ local function ringPosition(i: number, count: number, radius: number, offset: nu
 	return Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
 end
 
--- 근접 버튼을 모델의 기준 파트에 붙인다. 붙일 파트가 없으면 경고한다.
-local function attachPrompt(model: Model, p: ProximityPrompt)
+-- 근접 버튼이나 소리를 모델의 기준 파트에 붙인다. 붙일 파트가 없으면 경고한다.
+local function attach(model: Model, child: Instance)
 	local anchor = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 	if anchor == nil then
-		warn(`{model.Name} 모델에 근접 버튼을 붙일 파트가 없어요`)
+		warn(`{model.Name} 모델에 {child.Name} 붙일 파트가 없어요`)
 	end
-	p.Parent = anchor
+	child.Parent = anchor
+end
+
+-- 모닥불 소리. 모델에 이미 Sound가 있으면 그것을 쓰고, 없으면 Assets의 소리를 붙인다.
+-- 파트에 붙은 소리라서 가까이 갈수록 커진다.
+local function playFireSound(campfire: Model)
+	local authored = campfire:FindFirstChildWhichIsA("Sound", true)
+	if authored then
+		authored.Looped = true
+		authored:Play()
+		return
+	end
+	if Assets.fireSound == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "FireSound"
+	sound.SoundId = Assets.fireSound
+	sound.Volume = FIRE_SOUND_VOLUME
+	sound.Looped = true
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = FIRE_SOUND_NEAR
+	sound.RollOffMaxDistance = FIRE_SOUND_FAR
+	attach(campfire, sound)
+	sound:Play()
 end
 
 function World.build(options: Options): World
@@ -226,7 +255,8 @@ function World.build(options: Options): World
 	campfire.Parent = workspace
 
 	local feedPrompt = prompt(Names.feedPrompt, Messages.feedAction, Messages.campfire, 0)
-	attachPrompt(campfire, feedPrompt)
+	attach(campfire, feedPrompt)
+	playFireSound(campfire)
 	feedPrompt.Triggered:Connect(options.onFeed)
 
 	local fire = campfire:FindFirstChildWhichIsA("Fire", true)
@@ -245,7 +275,7 @@ function World.build(options: Options): World
 		tree.Name = `Tree{i}`
 		tree:PivotTo(CFrame.new(ringPosition(i, Config.treeCount, TREE_RING_RADIUS, 0)))
 		local chopPrompt = prompt(Names.chopPrompt, Messages.chopAction, Messages.tree, Config.chopSeconds)
-		attachPrompt(tree, chopPrompt)
+		attach(tree, chopPrompt)
 		chopPrompt.Triggered:Connect(function(player)
 			if not felled[tree] then
 				options.onChop(player, tree)
