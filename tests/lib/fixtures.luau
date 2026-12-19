@@ -10,6 +10,11 @@ function Fixtures.config(overrides: { [string]: any }?): any
 		bulkChance = 0.1,
 		bulkLogs = 2,
 		warmthPerLog = 5,
+		-- 평상시 10초, 경고 3초, 장마 5초. 장마 동안 쉼터 밖이면 초당 온기 2를 잃는다.
+		monsoonCalmSeconds = 10,
+		monsoonWarningSeconds = 3,
+		monsoonSeconds = 5,
+		monsoonWarmthLossPerSecond = 2,
 	}
 	for key, value in overrides or {} do
 		config[key] = value

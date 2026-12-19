@@ -13,7 +13,7 @@ return function(test)
 		local events = hike:join("a")
 
 		Test.equal(events, { { type = "joined", member = "a", tent = 1 } })
-		Test.equal(hike:snapshot().members.a, { warmth = 0, tent = 1, logs = 0 })
+		Test.equal(hike:snapshot().members.a, { warmth = 0, tent = 1, logs = 0, sheltered = false })
 	end)
 
 	test("참가하는 사람마다 서로 다른 개인 텐트를 받는다", function()
@@ -23,7 +23,7 @@ return function(test)
 		local events = hike:join("b")
 
 		Test.equal(events, { { type = "joined", member = "b", tent = 2 } })
-		Test.equal(hike:snapshot().members.b, { warmth = 0, tent = 2, logs = 0 })
+		Test.equal(hike:snapshot().members.b, { warmth = 0, tent = 2, logs = 0, sheltered = false })
 	end)
 
 	test("최대 인원이 차면 다음 참가는 거절된다", function()

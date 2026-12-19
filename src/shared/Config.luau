@@ -24,6 +24,15 @@ local Config = {
 	treeCount = 12,
 	-- 새로 정함: 나무와 모닥불 근접 버튼이 보이는 거리(스터드)
 	promptReach = 10,
+
+	-- 새로 정함: 장마가 지나간 뒤 다음 경고까지 평상시가 이어지는 시간(초)
+	monsoonCalmSeconds = 180,
+	-- 새로 정함: 경고부터 장마가 시작될 때까지의 시간(초)
+	monsoonWarningSeconds = 15,
+	-- 새로 정함: 장마가 이어지는 시간(초)
+	monsoonSeconds = 45,
+	-- 새로 정함: 장마 동안 쉼터 밖에 있으면 1초마다 잃는 온기
+	monsoonWarmthLossPerSecond = 2,
 }
 
 return Config
