@@ -75,6 +75,8 @@ local function apply(events: { HikeRules.Event })
 			world.flareFire()
 		elseif event.type == "monsoonWarning" then
 			tellAll(`{Messages.monsoonWarning}\n{Messages.monsoonRule}`)
+		elseif event.type == "monsoonStarted" then
+			tellAll(`{Messages.monsoonStarted}\n{Messages.monsoonShelterHint}`)
 		elseif event.type == "monsoonEnded" then
 			tellAll(Messages.monsoonEnded)
 		end

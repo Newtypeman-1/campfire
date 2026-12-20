@@ -10,8 +10,11 @@ return {
 	carryFull = "더는 나무를 챙길 수 없을 것 같다...",
 	noLogs = "넣을 통나무가 없다... 산에서 나무를 패 오자.",
 	chopping = "나무 패는 중...",
+	-- 장마 문구는 모두 원작 문자열이다.
 	monsoonWarning = "비바람이 거세지고 있다...",
-	monsoonRule = "비바람이 몰아칠 때 쉼터 밖에 있으면 온기가 빠르게 식는다... 텐트나 지붕 아래로 피하자.",
+	monsoonRule = "※비바람이 몰아칠 때 텐트 밖에 있으면 온기가 급격히 떨어집니다...",
+	monsoonStarted = "비바람이 몰아치고 있다...",
+	monsoonShelterHint = "텐트에서 잠시 비를 피해야 할 것 같다...",
 	monsoonEnded = "비바람이 잠시 잦아든 것 같다...",
 	sheltered = "쉼터 안",
 	unsheltered = "쉼터 밖",
