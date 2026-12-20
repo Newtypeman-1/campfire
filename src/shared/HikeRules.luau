@@ -57,6 +57,10 @@ export type Hike = typeof(setmetatable(
 ))
 
 function HikeRules.new(config: Config, random: Rng): Hike
+	-- 단계 길이가 0 이하면 시간 흐름이 끝나지 않는다.
+	for _, key in { "monsoonCalmSeconds", "monsoonWarningSeconds", "monsoonSeconds" } do
+		assert((config :: any)[key] > 0, `{key}는 0보다 커야 한다`)
+	end
 	local weather: Weather = { phase = "calm", secondsLeft = config.monsoonCalmSeconds }
 	return setmetatable({ config = config, random = random, members = {}, weather = weather }, HikeRules)
 end

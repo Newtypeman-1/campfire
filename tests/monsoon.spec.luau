@@ -113,4 +113,11 @@ return function(test)
 		Test.equal(hike:advance(13), { { type = "monsoonWarning" }, { type = "monsoonStarted" } })
 		Test.equal(hike:snapshot().members.a.warmth, 5)
 	end)
+
+	test("장마 단계 길이가 0 이하면 산행을 만들 수 없다", function()
+		for _, key in { "monsoonCalmSeconds", "monsoonWarningSeconds", "monsoonSeconds" } do
+			local ok = pcall(HikeRules.new, Fixtures.config({ [key] = 0 }), Fixtures.rolls())
+			Test.equal(ok, false, key)
+		end
+	end)
 end
