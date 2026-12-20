@@ -21,6 +21,9 @@ local function centerLabel(name: string, y: number): TextLabel
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Position = UDim2.fromScale(0.5, y)
 	label.Size = UDim2.new(0.8, 0, 0, 32)
+	-- 두 줄 안내도 다 보이도록 글 높이에 맞춰 늘어난다.
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.TextWrapped = true
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
 	label.TextSize = 22

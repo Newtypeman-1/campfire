@@ -4,7 +4,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Names = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Names"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Messages = require(Shared:WaitForChild("Messages"))
+local Names = require(Shared:WaitForChild("Names"))
 
 local localPlayer = Players.LocalPlayer
 
@@ -85,6 +87,23 @@ local function showWarmthDelta(amount: number)
 	tween:Play()
 end
 
+-- 온기는 정수로 보인다. 장마 감소량이 소수가 되어도 화면이 어지럽지 않게 한다.
+local function shownWarmth(warmth: any): number
+	return if type(warmth) == "number" then math.floor(warmth) else 0
+end
+
+-- 장마가 오거나 올 때 쉼터 안팎을 보여준다. 평상시에는 쉼터 안일 때만 보여준다.
+local function shelterTag(player: Player): string
+	if player:GetAttribute(Names.shelteredAttribute) == true then
+		return `   {Messages.sheltered}`
+	end
+	local weather = workspace:GetAttribute(Names.weatherAttribute)
+	if weather == "warning" or weather == "monsoon" then
+		return `   {Messages.unsheltered}`
+	end
+	return ""
+end
+
 local function refreshRow(player: Player)
 	local row = rows[player]
 	if row == nil then
@@ -95,9 +114,9 @@ local function refreshRow(player: Player)
 	row.Visible = warmth ~= nil
 	if player == localPlayer then
 		local logs = player:GetAttribute(Names.logsAttribute) or 0
-		row.Text = `나   온기 {warmth or 0}   통나무 {logs}`
+		row.Text = `나   온기 {shownWarmth(warmth)}   통나무 {logs}{shelterTag(player)}`
 	else
-		row.Text = `{player.DisplayName}   온기 {warmth or 0}`
+		row.Text = `{player.DisplayName}   온기 {shownWarmth(warmth)}`
 	end
 end
 
@@ -119,17 +138,21 @@ local function addRow(player: Player)
 	player:GetAttributeChangedSignal(Names.warmthAttribute):Connect(function()
 		local warmth = player:GetAttribute(Names.warmthAttribute)
 		if player == localPlayer and type(lastWarmth) == "number" and type(warmth) == "number" then
-			local amount = warmth - lastWarmth
-			if amount ~= 0 then
+			local amount = shownWarmth(warmth) - shownWarmth(lastWarmth)
+			-- 장마 동안 계속 깎이는 양은 띄우지 않는다. "쉼터 밖" 표시가 대신 알려준다.
+			local monsoonLoss = amount < 0 and workspace:GetAttribute(Names.weatherAttribute) == "monsoon"
+			if amount ~= 0 and not monsoonLoss then
 				showWarmthDelta(amount)
 			end
 		end
 		lastWarmth = warmth
 		refreshRow(player)
 	end)
-	player:GetAttributeChangedSignal(Names.logsAttribute):Connect(function()
-		refreshRow(player)
-	end)
+	for _, attribute in { Names.logsAttribute, Names.shelteredAttribute } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			refreshRow(player)
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(addRow)
@@ -143,6 +166,10 @@ end)
 for _, player in Players:GetPlayers() do
 	addRow(player)
 end
+
+workspace:GetAttributeChangedSignal(Names.weatherAttribute):Connect(function()
+	refreshRow(localPlayer)
+end)
 
 gui.Parent = localPlayer:WaitForChild("PlayerGui")
 
