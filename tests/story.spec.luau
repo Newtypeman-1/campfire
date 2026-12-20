@@ -1,6 +1,8 @@
 local Test = require("./lib/test")
 local Fixtures = require("./lib/fixtures")
 local HikeRules = require("../src/shared/HikeRules")
+local Config = require("../src/shared/Config")
+local Story = require("../src/shared/Story")
 
 -- 통나무 하나에 온기 100. 소지 한도를 넉넉히 두어 한 번에 여러 개를 넣을 수 있게 한다.
 local config = Fixtures.config({ warmthPerLog = 100, logCarryLimit = 20 })
@@ -70,4 +72,21 @@ return function(test)
 			{ type = "storyScene", member = "a", scene = 3 },
 		})
 	end)
+
+	test(
+		"스토리 장면 대사는 기준 온기마다 하나씩 있고 줄마다 다른 키를 가진다",
+		function()
+			Test.equal(#Story.scenes, #Config.storyThresholds)
+			local keys = {}
+			local lines = table.clone(Story.intro)
+			for _, scene in Story.scenes do
+				table.move(scene, 1, #scene, #lines + 1, lines)
+			end
+			for _, line in lines do
+				Test.equal(keys[line.key], nil, line.key)
+				Test.equal(Story.speakers[line.speaker] ~= nil, true, line.key)
+				keys[line.key] = true
+			end
+		end
+	)
 end
