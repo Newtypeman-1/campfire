@@ -10,6 +10,11 @@ return {
 	carryFull = "더는 나무를 챙길 수 없을 것 같다...",
 	noLogs = "넣을 통나무가 없다... 산에서 나무를 패 오자.",
 	chopping = "나무 패는 중...",
+	monsoonWarning = "비바람이 거세지고 있다...",
+	monsoonRule = "비바람이 몰아칠 때 쉼터 밖에 있으면 온기가 빠르게 식는다... 텐트나 지붕 아래로 피하자.",
+	monsoonEnded = "비바람이 잠시 잦아든 것 같다...",
+	sheltered = "쉼터 안",
+	unsheltered = "쉼터 밖",
 	-- 근접 버튼
 	chopAction = "나무 패기",
 	tree = "나무",

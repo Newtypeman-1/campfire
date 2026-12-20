@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HikeRules = require(Shared:WaitForChild("HikeRules"))
@@ -28,13 +29,16 @@ local function playerOf(id: string): Player?
 end
 
 local function syncAttributes()
-	for id, member in hike:snapshot().members do
+	local snapshot = hike:snapshot()
+	for id, member in snapshot.members do
 		local player = playerOf(id)
 		if player then
 			player:SetAttribute(Names.warmthAttribute, member.warmth)
 			player:SetAttribute(Names.logsAttribute, member.logs)
+			player:SetAttribute(Names.shelteredAttribute, member.sheltered)
 		end
 	end
+	workspace:SetAttribute(Names.weatherAttribute, snapshot.weather.phase)
 end
 
 local function tell(id: string, message: string)
@@ -42,6 +46,10 @@ local function tell(id: string, message: string)
 	if player then
 		notice:FireClient(player, message)
 	end
+end
+
+local function tellAll(message: string)
+	notice:FireAllClients(message)
 end
 
 local world: World.World
@@ -65,6 +73,10 @@ local function apply(events: { HikeRules.Event })
 			tell(event.member, Messages.noLogs)
 		elseif event.type == "warmthChanged" and event.reason == "log" then
 			world.flareFire()
+		elseif event.type == "monsoonWarning" then
+			tellAll(`{Messages.monsoonWarning}\n{Messages.monsoonRule}`)
+		elseif event.type == "monsoonEnded" then
+			tellAll(Messages.monsoonEnded)
 		end
 	end
 	syncAttributes()
@@ -96,3 +108,75 @@ end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
+
+-- 시간 흐름과 쉼터 판정. 정해진 간격마다 사람들이 어느 쉼터 영역 안에 있는지 보고 산행 규칙에 넘긴 뒤 시간을 흘린다.
+local TICK_SECONDS = 0.5
+
+local function isInside(zone: BasePart, position: Vector3): boolean
+	local localPosition = zone.CFrame:PointToObjectSpace(position)
+	local half = zone.Size / 2
+	return math.abs(localPosition.X) <= half.X
+		and math.abs(localPosition.Y) <= half.Y
+		and math.abs(localPosition.Z) <= half.Z
+end
+
+-- 사람마다 지금 들어가 있는 쉼터. 바뀐 것만 산행 규칙에 넘긴다.
+local insideShelters: { [string]: { [string]: boolean } } = {}
+
+local function append(events: { HikeRules.Event }, more: { HikeRules.Event })
+	for _, event in more do
+		table.insert(events, event)
+	end
+end
+
+local function updateShelters()
+	local members = hike:snapshot().members
+	local events: { HikeRules.Event } = {}
+	for _, player in Players:GetPlayers() do
+		local id = memberId(player)
+		-- 산행에 없는 사람은 기록하지 않는다. 나중에 참가하면 그때부터 처음 들어간 것으로 본다.
+		if members[id] == nil then
+			continue
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local before = insideShelters[id] or {}
+		local now = {}
+		if root and root:IsA("BasePart") then
+			for shelter, zone in world.shelterZones do
+				if isInside(zone, root.Position) then
+					now[shelter] = true
+				end
+			end
+		end
+		for shelter in now do
+			if not before[shelter] then
+				append(events, hike:enterShelter(id, shelter))
+			end
+		end
+		for shelter in before do
+			if not now[shelter] then
+				append(events, hike:leaveShelter(id, shelter))
+			end
+		end
+		insideShelters[id] = now
+	end
+	apply(events)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	insideShelters[memberId(player)] = nil
+end)
+
+local elapsed = 0
+RunService.Heartbeat:Connect(function(dt)
+	-- 늘 같은 간격으로 흘려서 온기가 소수로 쪼개지지 않게 한다.
+	elapsed += dt
+	while elapsed >= TICK_SECONDS do
+		elapsed -= TICK_SECONDS
+		updateShelters()
+		apply(hike:advance(TICK_SECONDS))
+	end
+end)
+
+syncAttributes()
