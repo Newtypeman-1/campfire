@@ -1,6 +1,8 @@
 -- 비 내리는 여름산의 분위기. 가는 비, 빗소리, 도입 문구를 이 클라이언트에서만 만든다.
 -- 안개와 빛은 Lighting과 Atmosphere 설정(default.project.json)이 맡는다.
+-- 장마 동안에는 서버가 정한 workspace 속성(Names.weatherAttribute)을 보고 비, 바람, 소리, 안개를 거세게 한다.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Assets = require(Shared:WaitForChild("Assets"))
 local Messages = require(Shared:WaitForChild("Messages"))
+local Names = require(Shared:WaitForChild("Names"))
 
 -- 빗줄기는 카메라 위에 띄운 넓은 판에서 떨어진다. 판이 카메라를 따라다녀서 넓은 맵을 덮지 않아도 된다.
 local RAIN_AREA = 90
@@ -20,6 +23,17 @@ local RAIN_RATE_MAX = 600
 local RAIN_RATE_MIN_SHARE = 0.25
 local RAIN_SPEED = 70
 local RAIN_VOLUME = 0.5
+
+-- 장마 때 평상시보다 몇 배로 거세지는지
+local STORM_RAIN_RATE = 3
+local STORM_RAIN_SPEED = 1.3
+local STORM_RAIN_VOLUME = 2
+local STORM_FOG_DENSITY = 1.5
+-- 장마 바람이 빗줄기를 옆으로 미는 힘(스터드/초²)
+local STORM_WIND = Vector3.new(40, 0, 15)
+local WIND_VOLUME = 0.6
+-- 평상시와 장마 사이를 넘어가는 시간(초)
+local STORM_BLEND_SECONDS = 4
 
 local INTRO_FADE_SECONDS = 2.5
 local INTRO_HOLD_SECONDS = 3
@@ -77,8 +91,13 @@ local function qualityShare(): number
 	return math.max(level / 10, RAIN_RATE_MIN_SHARE)
 end
 
+local function isStorm(): boolean
+	return workspace:GetAttribute(Names.weatherAttribute) == "monsoon"
+end
+
 local function updateRainRate()
-	rain.Rate = math.floor(RAIN_RATE_MAX * qualityShare())
+	local storm = if isStorm() then STORM_RAIN_RATE else 1
+	rain.Rate = math.floor(RAIN_RATE_MAX * qualityShare() * storm)
 end
 updateRainRate()
 gameSettings:GetPropertyChangedSignal("SavedQualityLevel"):Connect(updateRainRate)
@@ -94,15 +113,63 @@ end)
 
 -- 빗소리 ------------------------------------------------------------------
 
-if Assets.rainSound ~= "" then
-	local rainSound = Instance.new("Sound")
-	rainSound.Name = "RainSound"
-	rainSound.SoundId = Assets.rainSound
-	rainSound.Looped = true
-	rainSound.Volume = RAIN_VOLUME
-	rainSound.Parent = SoundService
+-- 소리 ID가 비어 있으면 만들지 않는다.
+local function loopSound(name: string, id: string, volume: number): Sound?
+	if id == "" then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = id
+	sound.Looped = true
+	sound.Volume = volume
+	sound.Parent = SoundService
+	return sound
+end
+
+local rainSound = loopSound("RainSound", Assets.rainSound, RAIN_VOLUME)
+if rainSound then
 	rainSound:Play()
 end
+local windSound = loopSound("WindSound", Assets.windSound, 0)
+
+-- 장마 ---------------------------------------------------------------------
+
+-- Lighting이 늦게 복제될 수 있어서 잠시 기다린다. 끝내 없으면 안개는 그대로 둔다.
+local atmosphere = Lighting:WaitForChild("Atmosphere", 10) :: Atmosphere?
+local calmFogDensity = atmosphere and atmosphere.Density
+local blend = TweenInfo.new(STORM_BLEND_SECONDS, Enum.EasingStyle.Sine)
+
+local function updateStorm()
+	local storm = isStorm()
+	updateRainRate()
+	local speed = if storm then RAIN_SPEED * STORM_RAIN_SPEED else RAIN_SPEED
+	rain.Speed = NumberRange.new(speed, speed * 1.15)
+	rain.Acceleration = if storm then STORM_WIND else Vector3.zero
+	if rainSound then
+		local volume = if storm then RAIN_VOLUME * STORM_RAIN_VOLUME else RAIN_VOLUME
+		TweenService:Create(rainSound, blend, { Volume = volume }):Play()
+	end
+	if windSound then
+		if storm and not windSound.IsPlaying then
+			windSound:Play()
+		end
+		local fade = TweenService:Create(windSound, blend, { Volume = if storm then WIND_VOLUME else 0 })
+		-- 장마가 끝나 소리가 다 줄면 멈춘다.
+		fade.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and not isStorm() then
+				windSound:Stop()
+			end
+		end)
+		fade:Play()
+	end
+	if atmosphere and calmFogDensity then
+		local density = if storm then math.min(calmFogDensity * STORM_FOG_DENSITY, 1) else calmFogDensity
+		TweenService:Create(atmosphere, blend, { Density = density }):Play()
+	end
+end
+updateStorm()
+workspace:GetAttributeChangedSignal(Names.weatherAttribute):Connect(updateStorm)
 
 -- 도입 문구 ----------------------------------------------------------------
 

@@ -9,6 +9,8 @@ return {
 	fireSound = "",
 	-- 빗소리(반복). 어디서나 같은 크기로 들린다.
 	rainSound = "",
+	-- 장마 때 부는 바람 소리(반복). 장마 동안만 들린다.
+	windSound = "",
 	-- 빗줄기 입자 그림. 로블록스에 기본으로 들어 있는 그림을 늘려서 쓴다.
 	rainTexture = "rbxasset://textures/particles/sparkles_main.dds",
 }
