@@ -13,6 +13,8 @@ export type Config = {
 	monsoonWarningSeconds: number,
 	monsoonSeconds: number,
 	monsoonWarmthLossPerSecond: number,
+	-- 스토리 장면이 나오는 온기. 작은 값부터 차례로 1번, 2번, 3번 장면이다.
+	storyThresholds: { number },
 }
 
 -- 장마 단계. 평상시, 경고, 장마 순서로 돈다.
@@ -35,13 +37,21 @@ export type Event =
 	| { type: "monsoonEnded" }
 	| { type: "warmthChanged", member: MemberId, amount: number, warmth: number, reason: "log" | "monsoon" }
 	| { type: "shelterChanged", member: MemberId, sheltered: boolean }
+	| { type: "storyScene", member: MemberId, scene: number }
 
 export type ShelterId = string
 
-export type Member = { warmth: number, tent: number, logs: number, sheltered: boolean }
+export type Member = { warmth: number, tent: number, logs: number, sheltered: boolean, scenesSeen: number }
 
 -- 규칙 안에서만 쓰는 사람 상태. 겹친 쉼터 여러 곳에 동시에 들어가 있을 수 있다.
-type MemberState = { warmth: number, tent: number, logs: number, shelters: { [ShelterId]: true } }
+-- scenesSeen은 이미 본 스토리 장면 수다. 장면은 늘 1번부터 차례로 보므로 수만 세면 된다.
+type MemberState = {
+	warmth: number,
+	tent: number,
+	logs: number,
+	shelters: { [ShelterId]: true },
+	scenesSeen: number,
+}
 
 export type Snapshot = {
 	members: { [MemberId]: Member },
@@ -90,7 +100,7 @@ function HikeRules.join(self: Hike, id: MemberId): { Event }
 		return { { type = "joinRefused", member = id, reason = "full" } }
 	end
 	local tent = firstFreeTent(self)
-	self.members[id] = { warmth = 0, tent = tent, logs = 0, shelters = {} }
+	self.members[id] = { warmth = 0, tent = tent, logs = 0, shelters = {}, scenesSeen = 0 }
 	return { { type = "joined", member = id, tent = tent } }
 end
 
@@ -133,10 +143,17 @@ function HikeRules.feedFire(self: Hike, id: MemberId): { Event }
 	member.logs -= 1
 	local amount = self.config.warmthPerLog
 	member.warmth += amount
-	return {
+	local events: { Event } = {
 		{ type = "logsSpent", member = id, logs = member.logs },
 		{ type = "warmthChanged", member = id, amount = amount, warmth = member.warmth, reason = "log" },
 	}
+	-- 아직 보지 않은 장면 중 온기가 넘은 것을 차례로 모두 낸다.
+	local thresholds = self.config.storyThresholds
+	while member.scenesSeen < #thresholds and member.warmth >= thresholds[member.scenesSeen + 1] do
+		member.scenesSeen += 1
+		table.insert(events, { type = "storyScene", member = id, scene = member.scenesSeen } :: Event)
+	end
+	return events
 end
 
 local function isSheltered(member: MemberState): boolean
@@ -237,6 +254,7 @@ function HikeRules.snapshot(self: Hike): Snapshot
 			tent = member.tent,
 			logs = member.logs,
 			sheltered = isSheltered(member),
+			scenesSeen = member.scenesSeen,
 		}
 	end
 	return {

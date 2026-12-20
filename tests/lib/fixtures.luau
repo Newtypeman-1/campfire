@@ -15,6 +15,7 @@ function Fixtures.config(overrides: { [string]: any }?): any
 		monsoonWarningSeconds = 3,
 		monsoonSeconds = 5,
 		monsoonWarmthLossPerSecond = 2,
+		storyThresholds = { 300, 600, 900 },
 	}
 	for key, value in overrides or {} do
 		config[key] = value

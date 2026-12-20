@@ -33,6 +33,9 @@ local Config = {
 	monsoonSeconds = 45,
 	-- 새로 정함: 장마 동안 쉼터 밖에 있으면 1초마다 잃는 온기
 	monsoonWarmthLossPerSecond = 2,
+
+	-- 원작: 스토리 장면이 나오는 온기 ("스토리 온기300/600/900" 메모)
+	storyThresholds = { 300, 600, 900 },
 }
 
 return Config
