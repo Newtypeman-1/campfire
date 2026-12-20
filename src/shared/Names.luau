@@ -18,6 +18,14 @@ return {
 	chopPrompt = "ChopPrompt",
 	-- 모닥불에 붙는 근접 버튼
 	feedPrompt = "FeedPrompt",
+	-- Player 속성: 지금 쉼터 안에 있는지
+	shelteredAttribute = "Sheltered",
+	-- workspace 속성: 지금 장마 단계(calm, warning, monsoon)
+	weatherAttribute = "Weather",
+	-- workspace 아래 별도 쉼터들이 모인 폴더
+	sheltersFolder = "Shelters",
+	-- 개인 텐트와 쉼터 모델 안의 쉼터 영역 파트
+	shelterZone = "ShelterZone",
 	-- ReplicatedStorage 아래 원격 이벤트 폴더
 	remotesFolder = "Remotes",
 	-- 서버가 한 사람에게 안내 문구를 보내는 원격 이벤트

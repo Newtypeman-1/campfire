@@ -1,5 +1,5 @@
--- 1단계 임시 맵. 모닥불, 개인 텐트, 나무를 코드로 세운다.
--- ServerStorage.Models 안에 같은 이름(Campfire, Tent, Tree)의 모델을 넣으면 임시 모델 대신 그 모델을 쓴다.
+-- 1단계 임시 맵. 모닥불, 개인 텐트, 쉼터, 나무를 코드로 세운다.
+-- ServerStorage.Models 안에 같은 이름(Campfire, Tent, Shelter, Tree)의 모델을 넣으면 임시 모델 대신 그 모델을 쓴다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -12,6 +12,11 @@ local Messages = require(Shared:WaitForChild("Messages"))
 local Names = require(Shared:WaitForChild("Names"))
 
 local TENT_RING_RADIUS = 18
+local SHELTER_RING_RADIUS = 32
+local SHELTER_COUNT = 2
+-- 쉼터 영역의 크기와 기준점에서의 높이. 이 상자 안에 서 있으면 쉼터 안이다.
+local TENT_ZONE_SIZE = Vector3.new(6, 6, 8)
+local SHELTER_ZONE_SIZE = Vector3.new(12, 8, 12)
 local TREE_RING_RADIUS = 45
 local FLARE_SCALE = 1.8
 local FLARE_SECONDS = 0.8
@@ -151,6 +156,53 @@ local function prompt(name: string, action: string, object: string, holdSeconds:
 	return p
 end
 
+local function placeholderShelter(): Model
+	local model = Instance.new("Model")
+	model.Name = "Shelter"
+	addRoot(model)
+	local wood = Color3.fromRGB(110, 80, 55)
+	for _, corner in
+		{ Vector3.new(6, 0, 6), Vector3.new(-6, 0, 6), Vector3.new(6, 0, -6), Vector3.new(-6, 0, -6) }
+	do
+		part({
+			Name = "Post",
+			Size = Vector3.new(0.8, 9, 0.8),
+			CFrame = CFrame.new(corner + Vector3.new(0, 4.5, 0)),
+			Material = Enum.Material.Wood,
+			Color = wood,
+			Parent = model,
+		})
+	end
+	part({
+		Name = "Roof",
+		Size = Vector3.new(15, 0.8, 15),
+		CFrame = CFrame.new(0, 9.4, 0),
+		Material = Enum.Material.WoodPlanks,
+		Color = wood,
+		Parent = model,
+	})
+	return model
+end
+
+-- 쉼터 영역. 모델의 기준점 위에 보이지 않는 상자를 둔다. 서버가 사람이 이 상자 안에 있는지 본다.
+-- 갈아 끼운 모델에 이미 쉼터 영역 파트가 있으면 그것을 쓴다.
+local function addZone(model: Model, size: Vector3): BasePart
+	local authored = model:FindFirstChild(Names.shelterZone, true)
+	if authored and authored:IsA("BasePart") then
+		return authored
+	end
+	return part({
+		Name = Names.shelterZone,
+		Size = size,
+		CFrame = model:GetPivot() * CFrame.new(0, size.Y / 2, 0),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Parent = model,
+	})
+end
+
 local function addLabel(model: Model): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = Names.tentLabel
@@ -184,6 +236,8 @@ export type World = {
 	setTentOwner: (tent: number, owner: Player?) -> (),
 	-- 나무를 쓰러뜨리고 정해진 시간 뒤 다시 자라게 한다. 이미 쓰러진 나무면 false를 돌려준다.
 	fellTree: (tree: Model) -> boolean,
+	-- 쉼터 이름과 그 쉼터 영역. 개인 텐트는 tent1부터, 별도 쉼터는 shelter1부터다.
+	shelterZones: { [string]: BasePart },
 	-- 모닥불 불꽃을 잠깐 키운다
 	flareFire: () -> (),
 }
@@ -289,19 +343,34 @@ function World.build(options: Options): World
 	folder.Name = Names.tentsFolder
 	folder.Parent = workspace
 
+	local shelterZones: { [string]: BasePart } = {}
 	local labels: { TextLabel } = {}
 	local tents: { Model } = {}
 	for i = 1, Config.maxMembers do
 		local position = ringPosition(i, Config.maxMembers, TENT_RING_RADIUS, math.pi / 4)
 		local tent = template("Tent") or placeholderTent()
 		tent.Name = `Tent{i}`
+		shelterZones[`tent{i}`] = addZone(tent, TENT_ZONE_SIZE)
 		tent:PivotTo(CFrame.lookAt(position, Vector3.zero))
 		labels[i] = addLabel(tent)
 		tent.Parent = folder
 		tents[i] = tent
 	end
 
+	local sheltersFolder = Instance.new("Folder")
+	sheltersFolder.Name = Names.sheltersFolder
+	sheltersFolder.Parent = workspace
+	for i = 1, SHELTER_COUNT do
+		local position = ringPosition(i, SHELTER_COUNT, SHELTER_RING_RADIUS, 0)
+		local shelter = template("Shelter") or placeholderShelter()
+		shelter.Name = `Shelter{i}`
+		shelterZones[`shelter{i}`] = addZone(shelter, SHELTER_ZONE_SIZE)
+		shelter:PivotTo(CFrame.lookAt(position, Vector3.zero))
+		shelter.Parent = sheltersFolder
+	end
+
 	return {
+		shelterZones = shelterZones,
 		setTentOwner = function(tent: number, owner: Player?)
 			local model = tents[tent]
 			if model == nil then
