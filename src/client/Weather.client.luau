@@ -1,9 +1,8 @@
--- 비 내리는 여름산의 분위기. 가는 비, 빗소리, 도입 문구를 이 클라이언트에서만 만든다.
+-- 비 내리는 여름산의 분위기. 가는 비와 빗소리를 이 클라이언트에서만 만든다.
 -- 안개와 빛은 Lighting과 Atmosphere 설정(default.project.json)이 맡는다.
 -- 장마 동안에는 서버가 정한 workspace 속성(Names.weatherAttribute)을 보고 비, 바람, 소리, 안개를 거세게 한다.
 
 local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,7 +11,6 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Assets = require(Shared:WaitForChild("Assets"))
-local Messages = require(Shared:WaitForChild("Messages"))
 local Names = require(Shared:WaitForChild("Names"))
 
 -- 빗줄기는 카메라 위에 띄운 넓은 판에서 떨어진다. 판이 카메라를 따라다녀서 넓은 맵을 덮지 않아도 된다.
@@ -34,9 +32,6 @@ local STORM_WIND = Vector3.new(40, 0, 15)
 local WIND_VOLUME = 0.6
 -- 평상시와 장마 사이를 넘어가는 시간(초)
 local STORM_BLEND_SECONDS = 4
-
-local INTRO_FADE_SECONDS = 2.5
-local INTRO_HOLD_SECONDS = 3
 
 -- 가는 비 ------------------------------------------------------------------
 
@@ -170,36 +165,3 @@ local function updateStorm()
 end
 updateStorm()
 workspace:GetAttributeChangedSignal(Names.weatherAttribute):Connect(updateStorm)
-
--- 도입 문구 ----------------------------------------------------------------
-
-local introGui = Instance.new("ScreenGui")
-introGui.Name = "Intro"
-introGui.ResetOnSpawn = false
-introGui.IgnoreGuiInset = true
-
-local intro = Instance.new("TextLabel")
-intro.AnchorPoint = Vector2.new(0.5, 0.5)
-intro.Position = UDim2.fromScale(0.5, 0.4)
-intro.Size = UDim2.new(0.8, 0, 0, 48)
-intro.BackgroundTransparency = 1
-intro.Font = Enum.Font.GothamMedium
-intro.TextSize = 32
-intro.TextColor3 = Color3.fromRGB(235, 228, 215)
-intro.TextStrokeTransparency = 1
-intro.TextTransparency = 1
-intro.Text = Messages.intro
-intro.Parent = introGui
-introGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-
-local fade = TweenInfo.new(INTRO_FADE_SECONDS, Enum.EasingStyle.Sine)
-local fadeIn = TweenService:Create(intro, fade, { TextTransparency = 0, TextStrokeTransparency = 0.7 })
-fadeIn.Completed:Connect(function()
-	task.wait(INTRO_HOLD_SECONDS)
-	local fadeOut = TweenService:Create(intro, fade, { TextTransparency = 1, TextStrokeTransparency = 1 })
-	fadeOut.Completed:Connect(function()
-		introGui:Destroy()
-	end)
-	fadeOut:Play()
-end)
-fadeIn:Play()
