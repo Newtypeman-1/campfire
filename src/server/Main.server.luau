@@ -15,6 +15,8 @@ local World = require(script.Parent:WaitForChild("World"))
 
 local notice =
 	ReplicatedStorage:WaitForChild(Names.remotesFolder):WaitForChild(Names.noticeRemote) :: RemoteEvent
+local storyScene =
+	ReplicatedStorage:WaitForChild(Names.remotesFolder):WaitForChild(Names.storySceneRemote) :: RemoteEvent
 local random = Random.new()
 local hike = HikeRules.new(Config, function()
 	return random:NextNumber()
@@ -57,7 +59,12 @@ local world: World.World
 local function apply(events: { HikeRules.Event })
 	for _, event in events do
 		if event.type == "joined" then
-			world.setTentOwner(event.tent, playerOf(event.member))
+			local player = playerOf(event.member)
+			world.setTentOwner(event.tent, player)
+			-- 참가가 정해진 사람에게만 도입 독백을 보낸다. 장면 번호 0이 도입 독백이다.
+			if player then
+				storyScene:FireClient(player, 0)
+			end
 		elseif event.type == "left" then
 			world.setTentOwner(event.tent, nil)
 		elseif event.type == "joinRefused" then
@@ -73,6 +80,12 @@ local function apply(events: { HikeRules.Event })
 			tell(event.member, Messages.noLogs)
 		elseif event.type == "warmthChanged" and event.reason == "log" then
 			world.flareFire()
+		elseif event.type == "storyScene" then
+			-- 스토리 장면은 그 사람 화면에만 보낸다.
+			local player = playerOf(event.member)
+			if player then
+				storyScene:FireClient(player, event.scene)
+			end
 		elseif event.type == "monsoonWarning" then
 			tellAll(`{Messages.monsoonWarning}\n{Messages.monsoonRule}`)
 		elseif event.type == "monsoonStarted" then

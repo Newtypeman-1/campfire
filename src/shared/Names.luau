@@ -30,4 +30,6 @@ return {
 	remotesFolder = "Remotes",
 	-- 서버가 한 사람에게 안내 문구를 보내는 원격 이벤트
 	noticeRemote = "Notice",
+	-- 서버가 한 사람에게 볼 스토리 장면 번호를 보내는 원격 이벤트
+	storySceneRemote = "StoryScene",
 }
